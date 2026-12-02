@@ -21,13 +21,13 @@ impl UpdateCommand {
             let releases = github::ReleaseList::configure()
                 .repo_owner("ProvableHQ")
                 .repo_name("aleo-devnode")
-                .with_target(self_update::get_target())
+                .filter_target(self_update::get_target())
                 .build()?
                 .fetch()?;
 
             println!("\nAvailable releases for {}:", self_update::get_target());
             for release in releases {
-                println!("  * {}", release.version);
+                println!("  * {}", release.version());
             }
             return Ok(());
         }
@@ -43,15 +43,15 @@ impl UpdateCommand {
             .show_output(!self.quiet);
 
         if let Some(tag) = self.name {
-            update.target_version_tag(&tag);
+            update.release_tag(tag);
         }
 
         let status = update.build()?.update()?;
 
         if !self.quiet {
-            if status.uptodate() {
+            if status.is_up_to_date() {
                 println!("aleo-devnode is already up to date (v{})", status.version());
-            } else if status.updated() {
+            } else if status.is_updated() {
                 println!("aleo-devnode updated to v{}", status.version());
             }
         }
