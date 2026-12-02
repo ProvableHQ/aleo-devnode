@@ -67,7 +67,7 @@ jobs:
       # The tag's tree is what gets published: packaging scripts and package
       # metadata come from the tag itself, so a republish is reproducible.
       # Consequence: this only works for tags that contain scripts/build-npm.mjs.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ env.TAG }}
 
@@ -75,9 +75,9 @@ jobs:
       # line referencing $NODE_AUTH_TOKEN, and npm hard-fails on any command
       # when a referenced env var is unset. Trusted publishing needs no
       # token; npm publish detects the OIDC environment on its own.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
 
       # npm >= 11.5.1 is required for trusted publishing; the runner's
       # bundled npm may lag. Both tools installed up front so a fetch
@@ -88,7 +88,7 @@ jobs:
       # the @provablehq packages, and npm versions are immutable, so a pin
       # closes off both drift and package-takeover of new releases.
       - name: Install pinned npm and semver CLI
-        run: npm install -g npm@12.0.1 semver@7.8.5
+        run: npm install -g npm@12.2.3 semver@7.8.6
 
       - name: Download release assets
         run: gh release download "$TAG" --pattern '*.zip' --dir artifacts
