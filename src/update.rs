@@ -1,6 +1,6 @@
 use anyhow::Result;
 use clap::Parser;
-use self_update::backends::github;
+use self_update::{UpdateStrategy, backends::github};
 
 #[derive(Debug, Parser)]
 pub struct UpdateCommand {
@@ -38,6 +38,7 @@ impl UpdateCommand {
             .repo_name("aleo-devnode")
             .bin_name("aleo-devnode")
             .current_version(env!("CARGO_PKG_VERSION"))
+            .update_strategy(UpdateStrategy::Latest)
             .show_download_progress(!self.quiet)
             .no_confirm(true)
             .show_output(!self.quiet);
