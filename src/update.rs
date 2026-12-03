@@ -1,6 +1,6 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
-use self_update::{UpdateStrategy, backends::github};
+use self_update::backends::github;
 
 #[derive(Debug, Parser)]
 pub struct UpdateCommand {
@@ -32,22 +32,33 @@ impl UpdateCommand {
             return Ok(());
         }
 
+        let current_version = env!("CARGO_PKG_VERSION");
         let mut update = github::Update::configure();
         update
             .repo_owner("ProvableHQ")
             .repo_name("aleo-devnode")
             .bin_name("aleo-devnode")
-            .current_version(env!("CARGO_PKG_VERSION"))
-            .update_strategy(UpdateStrategy::Latest)
+            .current_version(current_version)
             .show_download_progress(!self.quiet)
             .no_confirm(true)
             .show_output(!self.quiet);
 
-        if let Some(tag) = self.name {
-            update.release_tag(tag);
-        }
+        let tag = match self.name {
+            Some(tag) => tag,
+            None => {
+                let releases = update.build()?.get_latest_release()?;
+                if !releases.is_update_available()? {
+                    if !self.quiet {
+                        println!("aleo-devnode is already up to date (v{current_version})");
+                    }
+                    return Ok(());
+                }
 
-        let status = update.build()?.update()?;
+                let release = releases.latest().context("No latest aleo-devnode release")?;
+                format!("v{}", release.version())
+            }
+        };
+        let status = update.release_tag(tag).build()?.update()?;
 
         if !self.quiet {
             if status.is_up_to_date() {
