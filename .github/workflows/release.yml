@@ -34,8 +34,8 @@ jobs:
         run: |
           VERSION="${TAG#v}"
           TOML_VERSION="$(grep '^version' Cargo.toml | head -1 | sed 's/.*= *"\(.*\)"/\1/')"
-          if [ "$VERSION" != "$TOML_VERSION" ]; then
-            echo "::error::Tag version ($VERSION) does not match Cargo.toml version ($TOML_VERSION)"
+          if [ "$TAG" != "v$TOML_VERSION" ]; then
+            echo "::error::Release tag must be v$TOML_VERSION to match Cargo.toml"
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
