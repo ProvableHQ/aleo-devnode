@@ -21,23 +21,29 @@ jobs:
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
+      prerelease: ${{ steps.resolve.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: Resolve Tag and Version
         id: resolve
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           VERSION="${TAG#v}"
           TOML_VERSION="$(grep '^version' Cargo.toml | head -1 | sed 's/.*= *"\(.*\)"/\1/')"
-          if [ "$VERSION" != "$TOML_VERSION" ]; then
-            echo "::error::Tag version ($VERSION) does not match Cargo.toml version ($TOML_VERSION)"
+          if [ "$TAG" != "v$TOML_VERSION" ]; then
+            echo "::error::Release tag must be v$TOML_VERSION to match Cargo.toml"
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          case "${VERSION%%+*}" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
 
       - name: Ensure Tag Exists
         run: |
@@ -61,14 +67,14 @@ jobs:
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-24.04-arm
           - target: x86_64-apple-darwin
-            os: macos-14-large
+            os: macos-15-intel
           - target: aarch64-apple-darwin
             os: macos-latest
           - target: x86_64-pc-windows-msvc
             os: windows-latest
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.tag }}
 
@@ -80,7 +86,7 @@ jobs:
         if: matrix.target == 'aarch64-apple-darwin'
         run: rustup target add aarch64-apple-darwin
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
 
       - name: Install libclang (Linux)
         if: runner.os == 'Linux'
@@ -94,9 +100,9 @@ jobs:
 
       - name: Install LLVM (Windows)
         if: runner.os == 'Windows'
-        uses: KyleMayes/install-llvm-action@v1
+        uses: KyleMayes/install-llvm-action@v2.0.9
         with:
-          version: "11"
+          version: "21.1.8"
           directory: ${{ runner.temp }}/llvm
 
       - name: Set LIBCLANG_PATH (Windows)
@@ -141,7 +147,7 @@ jobs:
           Compress-Archive -Path target/release/aleo-devnode.exe -DestinationPath $archive
           echo "ARCHIVE=$archive" >> $env:GITHUB_ENV
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-${{ matrix.target }}
           path: ${{ env.ARCHIVE }}
@@ -153,7 +159,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: release-*
           merge-multiple: true
@@ -161,10 +167,11 @@ jobs:
       - name: Generate Checksums
         run: sha256sum *.zip > sha256sums.txt
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3.0.5
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: "v${{ needs.prepare.outputs.version }}"
+          prerelease: ${{ needs.prepare.outputs.prerelease }}
           files: |
             *.zip
             sha256sums.txt

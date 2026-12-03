@@ -1063,10 +1063,12 @@ impl<N: Network, C: ConsensusStorage<N>> Rest<N, C> {
 mod tests {
     use super::*;
     use crate::accounts::FUNDED_ACCOUNTS;
-    use aleo_std_storage::StorageMode;
     use axum::response::IntoResponse;
     use snarkvm::{
-        ledger::{narwhal::BatchHeader, store::helpers::memory::ConsensusMemory},
+        ledger::{
+            narwhal::BatchHeader,
+            store::{StorageMode, helpers::memory::ConsensusMemory},
+        },
         prelude::{
             Address, Certificate, Deployment, Fee, FromBytes, Ledger, PrivateKey, ProgramOwner, TestnetV0,
             VerifyingKey, deployment_cost,

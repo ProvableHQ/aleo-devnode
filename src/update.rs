@@ -1,4 +1,4 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 use self_update::backends::github;
 
@@ -21,37 +21,49 @@ impl UpdateCommand {
             let releases = github::ReleaseList::configure()
                 .repo_owner("ProvableHQ")
                 .repo_name("aleo-devnode")
-                .with_target(self_update::get_target())
+                .filter_target(self_update::get_target())
                 .build()?
                 .fetch()?;
 
             println!("\nAvailable releases for {}:", self_update::get_target());
             for release in releases {
-                println!("  * {}", release.version);
+                println!("  * {}", release.version());
             }
             return Ok(());
         }
 
+        let current_version = env!("CARGO_PKG_VERSION");
         let mut update = github::Update::configure();
         update
             .repo_owner("ProvableHQ")
             .repo_name("aleo-devnode")
             .bin_name("aleo-devnode")
-            .current_version(env!("CARGO_PKG_VERSION"))
+            .current_version(current_version)
             .show_download_progress(!self.quiet)
             .no_confirm(true)
             .show_output(!self.quiet);
 
-        if let Some(tag) = self.name {
-            update.target_version_tag(&tag);
-        }
+        let tag = match self.name {
+            Some(tag) => tag,
+            None => {
+                let releases = update.build()?.get_latest_release()?;
+                if !releases.is_update_available()? {
+                    if !self.quiet {
+                        println!("aleo-devnode is already up to date (v{current_version})");
+                    }
+                    return Ok(());
+                }
 
-        let status = update.build()?.update()?;
+                let release = releases.latest().context("No latest aleo-devnode release")?;
+                format!("v{}", release.version())
+            }
+        };
+        let status = update.release_tag(tag).build()?.update()?;
 
         if !self.quiet {
-            if status.uptodate() {
+            if status.is_up_to_date() {
                 println!("aleo-devnode is already up to date (v{})", status.version());
-            } else if status.updated() {
+            } else if status.is_updated() {
                 println!("aleo-devnode updated to v{}", status.version());
             }
         }

@@ -10,12 +10,13 @@ use clap::Parser;
 use serde_json::json;
 use std::{net::SocketAddr, path::PathBuf, str::FromStr};
 
-use aleo_std_storage::StorageMode;
 use snarkvm::{
-    ledger::store::helpers::{memory::ConsensusMemory, rocksdb::ConsensusDB},
-    prelude::{
-        Block, FromBytes, Ledger, PrivateKey, TEST_CONSENSUS_VERSION_HEIGHTS, TestnetV0, store::ConsensusStorage,
+    ledger::store::{
+        ConsensusStorage,
+        StorageMode,
+        helpers::{memory::ConsensusMemory, rocksdb::ConsensusDB},
     },
+    prelude::{Block, FromBytes, Ledger, PrivateKey, TEST_CONSENSUS_VERSION_HEIGHTS, TestnetV0},
 };
 
 // Command for starting the Devnode server.
@@ -95,9 +96,7 @@ async fn start_devnode(command: Start, private_key: Option<String>) -> Result<()
                 println!("Cleaned ledger directory: {}", path.display());
             }
             println!("Using persistent ledger at: {}", path.display());
-            // The second path would open RocksDB in read-only secondary mode (aleo-std-storage 1.0.4); the devnode
-            // always owns its ledger, so no secondary path is used.
-            let storage_mode = StorageMode::Custom(path.clone(), None);
+            let storage_mode = StorageMode::from(path.clone());
             let ledger: Ledger<TestnetV0, ConsensusDB<TestnetV0>> =
                 tokio::task::spawn_blocking(move || Ledger::load(genesis_block, storage_mode))
                     .await
@@ -206,10 +205,10 @@ mod tests {
     }
 
     #[test]
-    fn test_latest_test_consensus_version_is_v22() {
+    fn test_latest_test_consensus_version_is_v23() {
         let &(version, height) = TEST_CONSENSUS_VERSION_HEIGHTS.last().unwrap();
 
-        assert_eq!((version, height), (ConsensusVersion::V22, 25));
-        assert_eq!(TestnetV0::CONSENSUS_VERSION(height).unwrap(), ConsensusVersion::V22);
+        assert_eq!((version, height), (ConsensusVersion::V23, 26));
+        assert_eq!(TestnetV0::CONSENSUS_VERSION(height).unwrap(), ConsensusVersion::V23);
     }
 }
